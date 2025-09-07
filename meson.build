@@ -156,8 +156,22 @@ endforeach
 # xemu Version
 ###########################################
 
-xemu_version_cmd = [find_program('scripts/xemu-version.sh'),
-                    meson.current_source_dir()]
+if host_machine.system() == 'windows' and run_command('sh', '-c', 'echo $MSYSTEM').stdout().strip() != ''
+  src_root = run_command('cygpath', '-u', meson.current_source_dir()).stdout().strip()
+  version_script = run_command('cygpath', '-u', meson.current_source_dir() / 'scripts/xemu-version.sh').stdout().strip()
+
+  xemu_version_cmd = [
+    'bash',
+    version_script,
+    src_root
+  ]
+else
+  xemu_version_cmd = [
+    find_program('scripts/xemu-version.sh'),
+    meson.current_source_dir()
+  ]
+endif
+
 xemu_version = custom_target('xemu-version-macro.h',
                              output: 'xemu-version-macro.h',
                              command: xemu_version_cmd,
