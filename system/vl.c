@@ -2772,10 +2772,13 @@ void qmp_x_exit_preconfig(Error **errp)
     qemu_create_cli_devices();
 
 #ifdef XBOX
-    if (g_config.net.enable) {
-        xemu_net_enable();
-    } else {
-        xemu_net_disable();
+    bool default_nvnet = object_property_get_bool(qdev_get_machine(), "default-nvnet", NULL);
+    if(default_nvnet){
+        if (g_config.net.enable) {
+            xemu_net_enable();
+        } else {
+            xemu_net_disable();
+        }
     }
 #endif
 

@@ -19,6 +19,7 @@
  */
 
 #include "qemu/osdep.h"
+#include "hw/qdev-core.h"
 #include "qemu/option.h"
 #include "qemu/datadir.h"
 #include "hw/hw.h"
@@ -31,6 +32,7 @@
 #include "net/net.h"
 #include "hw/boards.h"
 #include "hw/ide/pci.h"
+#include "qom/object.h"
 #include "sysemu/sysemu.h"
 #include "sysemu/kvm.h"
 #include "kvm/kvm_i386.h"
@@ -322,10 +324,13 @@ void xbox_init_common(MachineState *machine,
     qdev_prop_set_uint32(&usb0->qdev, "num-ports", 4);
     pci_realize_and_unref(usb0, pci_bus, &error_fatal);
 
-    /* Ethernet! */
-    PCIDevice *nvnet = pci_new(PCI_DEVFN(4, 0), "nvnet");
-    qemu_configure_nic_device(DEVICE(nvnet), true, "nvnet");
-    pci_realize_and_unref(nvnet, pci_bus, &error_fatal);
+    bool default_nvnet = object_property_get_bool(qdev_get_machine(), "default-nvnet", NULL);
+    if(default_nvnet) {
+        /* Ethernet! */
+        PCIDevice *nvnet = pci_new(PCI_DEVFN(4, 0), "nvnet");
+        qemu_configure_nic_device(DEVICE(nvnet), true, "nvnet");
+        pci_realize_and_unref(nvnet, pci_bus, &error_fatal);
+    }
 
     /* APU! */
     mcpx_apu_init(pci_bus, PCI_DEVFN(5, 0), ram_memory);
@@ -394,6 +399,18 @@ static bool machine_get_short_animation(Object *obj, Error **errp)
 {
     XboxMachineState *ms = XBOX_MACHINE(obj);
     return ms->short_animation;
+}
+
+static void machine_set_default_nvnet(Object *obj, bool value, Error **errp)
+{
+    XboxMachineState *ms = XBOX_MACHINE(obj);
+    ms->default_nvnet = value;
+}
+
+static bool machine_get_default_nvnet(Object *obj, Error **errp)
+{
+    XboxMachineState *ms = XBOX_MACHINE(obj);
+    return ms->default_nvnet;
 }
 
 static char *machine_get_smc_version(Object *obj, Error **errp)
@@ -477,6 +494,10 @@ static void xbox_machine_options(MachineClass *m)
         "Xbox video connector: composite, scart, svideo, vga, rfu, hdtv "
         "(default), none");
 
+    object_class_property_add_bool(oc, "default-nvnet",
+                                   machine_get_default_nvnet,
+                                   machine_set_default_nvnet);
+
     object_class_property_add_bool(oc, "short-animation",
                                    machine_get_short_animation,
                                    machine_set_short_animation);
@@ -503,6 +524,7 @@ static inline void xbox_machine_initfn(Object *obj)
     object_property_set_bool(obj, "short-animation", false, &error_fatal);
     object_property_set_str(obj, "smc-version", "P01", &error_fatal);
     object_property_set_str(obj, "video-encoder", "conexant", &error_fatal);
+    object_property_set_bool(obj, "default-nvnet", true, &error_fatal);
 }
 
 static void xbox_machine_class_init(ObjectClass *oc, void *data)
